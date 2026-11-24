@@ -8,7 +8,7 @@ _Aşama 1 (inceleme) ve Aşama 2 (plan) — 26 Ekim 2026_
 |---|---|
 | Web | Next.js 16 + Tailwind 4, Vercel'de. Ana sayfa, QR menü, `/siparis` paket sipariş, `/mutfak` paneli. |
 | Veritabanı | Supabase. Tek tablo: `orders`. Realtime açık. |
-| Sipariş oluşturma | `POST /api/orders` — fiyatı sunucu hesaplıyor, 15 km teslimat kontrolü yapıyor, service role ile kaydediyor. **İyi yapılmış.** |
+| Sipariş oluşturma | `POST /api/orders` — fiyatı sunucu hesaplıyor, 7 km teslimat kontrolü yapıyor, service role ile kaydediyor. **İyi yapılmış.** |
 | Menü | `src/lib/menu-data.ts` içinde sabit kod. |
 | Ödeme | Sadece kapıda nakit / kapıda kart. |
 | Üyelik | Yok. Tek bir mutfak hesabı var. |

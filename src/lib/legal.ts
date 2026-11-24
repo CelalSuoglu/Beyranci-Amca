@@ -26,7 +26,7 @@ export const BUSINESS = {
 } as const;
 
 /** Yasal metinlerin sürümü — değiştirdiğinizde güncelleyin (siparişlere kaydedilir) */
-export const LEGAL_VERSION = "2026-11-17";
+export const LEGAL_VERSION = "2026-11-24";
 export const LEGAL_UPDATED_LABEL = "17 Kasım 2026";
 
 export function sellerDisplayName(): string {

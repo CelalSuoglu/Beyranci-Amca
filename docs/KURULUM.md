@@ -104,7 +104,7 @@ cihaz bildirim anahtarı. Hiçbiri reklam veya takip için kullanılmıyor; heps
 - [ ] Geçmiş sipariş → "Tekrar sipariş ver" → ürünler sepette, fiyatlar güncel
 - [ ] Sipariş ver → Siparişlerim'de görünüyor, durum canlı değişiyor, bildirim geliyor
 - [ ] "Siparişi onayla"ya iki kez hızlı bas → tek sipariş oluşuyor
-- [ ] 15 km dışı adres ve 1.250 TL altı sepet reddediliyor
+- [ ] 7 km dışı adres ve 1.250 TL altı sepet reddediliyor
 - [ ] Hesabı sil → giriş yapılamıyor
 
 **Paket sipariş ayarları**

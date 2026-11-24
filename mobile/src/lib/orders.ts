@@ -2,7 +2,7 @@
 
 /** Minimum paket sipariş tutarı (TL) — sunucu da ayrıca kontrol eder */
 export const MIN_ORDER_TOTAL_TL = 1250;
-export const MAX_DELIVERY_KM = 15;
+export const MAX_DELIVERY_KM = 7;
 
 export const ORDER_STATUSES = [
   "new",

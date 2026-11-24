@@ -2,7 +2,7 @@
 export const MIN_ORDER_TOTAL_TL = 1250;
 
 /** Restorandan en fazla teslimat mesafesi (km) */
-export const MAX_DELIVERY_KM = 15;
+export const MAX_DELIVERY_KM = 7;
 
 export const ORDER_STATUSES = [
   "new",
