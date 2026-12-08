@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getQrMenu } from "@/lib/qr/menu";
 import { buildQrOrder, isValidQrKey, qrOrderInputSchema } from "@/lib/qr/order";
 import { formatDailyNumber } from "@/lib/qr/types";
-import { getStoreStatus } from "@/lib/store/hours";
+import { getInStoreStatus } from "@/lib/qr/hours";
 import { getStoreSettings } from "@/lib/store/server";
 import { notifyStaffNewOrder } from "@/lib/push";
 
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 
   // Restoran açık mı? (çalışma saatleri + mutfaktaki "siparişleri durdur")
   const settings = await getStoreSettings();
-  const store = getStoreStatus({ ...settings, last_order_minutes: 0 });
+  const store = getInStoreStatus(settings);
   if (!store.open) {
     return NextResponse.json({ error: store.message, storeClosed: true }, { status: 409 });
   }
