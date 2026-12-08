@@ -119,6 +119,7 @@ export function KitchenDashboard() {
     "connecting" | "live" | "disconnected"
   >("connecting");
   const [filter, setFilter] = useState<FilterKey>("active");
+  const [channelFilter, setChannelFilter] = useState<"all" | "instore" | "delivery">("all");
   const [etaPick, setEtaPick] = useState<Record<string, number>>({});
   const [cancelOpen, setCancelOpen] = useState<string | null>(null);
   const [store, setStore] = useState<StoreSettings | null>(null);
@@ -449,6 +450,8 @@ export function KitchenDashboard() {
       if (filter === "ready" && order.status !== "ready") return false;
       if (filter === "completed" && order.status !== "completed") return false;
       if (filter === "cancelled" && order.status !== "cancelled") return false;
+      if (channelFilter === "instore" && !isInStore(order)) return false;
+      if (channelFilter === "delivery" && isInStore(order)) return false;
 
       if (!q) return true;
       return (
@@ -458,7 +461,7 @@ export function KitchenDashboard() {
         order.customer_name.toLowerCase().includes(q)
       );
     });
-  }, [orders, filter, query]);
+  }, [orders, filter, channelFilter, query]);
 
   const summary = useMemo(() => {
     const since = startOfTodayTR(new Date(now)).getTime();
@@ -601,6 +604,40 @@ export function KitchenDashboard() {
         </div>
       ) : null}
 
+      <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Sipariş türü">
+        {(
+          [
+            { key: "all", label: "Hepsi", tone: "border-[#d4af37]/55 bg-[#d4af37]/15 text-[#fde68a]" },
+            { key: "instore", label: "Restoran içi", tone: "border-emerald-400/60 bg-emerald-500/15 text-emerald-200" },
+            { key: "delivery", label: "Paket", tone: "border-orange-400/60 bg-orange-500/15 text-orange-200" },
+          ] as const
+        ).map((item) => {
+          const count = orders.filter(
+            (o) =>
+              ACTIVE_STATUSES.includes(o.status) &&
+              (item.key === "all" || (item.key === "instore") === isInStore(o)),
+          ).length;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={channelFilter === item.key}
+              className={cn(
+                "min-h-12 rounded-xl border px-3 text-sm font-semibold transition-colors",
+                channelFilter === item.key
+                  ? item.tone
+                  : "border-white/12 text-[var(--foreground-muted)] hover:border-white/25 hover:text-[var(--foreground)]",
+              )}
+              onClick={() => setChannelFilter(item.key)}
+            >
+              {item.label}
+              <span className="ml-1.5 tabular-nums opacity-80">({count})</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div
         className="flex flex-wrap gap-2"
         role="tablist"
@@ -651,7 +688,8 @@ export function KitchenDashboard() {
               <li key={order.id}>
                 <article
                   className={cn(
-                    "rounded-2xl border bg-[var(--surface)] p-5 transition-shadow sm:p-6",
+                    "rounded-2xl border border-l-[6px] bg-[var(--surface)] p-5 transition-shadow sm:p-6",
+                    inStore ? "border-l-emerald-400" : "border-l-orange-400",
                     highlighted
                       ? "border-[#d4af37] shadow-[0_0_0_2px_rgba(212,175,55,0.35)] ring-2 ring-[#d4af37]/40"
                       : "border-white/[0.08]",
@@ -665,14 +703,19 @@ export function KitchenDashboard() {
                             {formatDailyNumber(order.daily_number)}
                           </p>
                           <p className="mt-1 text-xl font-semibold">{order.customer_name}</p>
-                          <p className="mt-2 inline-flex rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-sky-200">
+                          <p className="mt-2 inline-flex rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-200">
                             Restoran içi · QR
                           </p>
                         </>
                       ) : (
-                        <p className="font-[family-name:var(--font-display)] text-xl font-semibold text-[#e8c76a]">
-                          {order.order_number}
-                        </p>
+                        <>
+                          <p className="font-[family-name:var(--font-display)] text-xl font-semibold text-[#e8c76a]">
+                            {order.order_number}
+                          </p>
+                          <p className="mt-2 inline-flex rounded-full bg-orange-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-orange-200">
+                            Paket servis
+                          </p>
+                        </>
                       )}
                       <p className="mt-1 text-sm text-[var(--foreground-muted)]">
                         {formatOrderTime(order.created_at)}
