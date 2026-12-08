@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { getQrMenu } from "@/lib/qr/menu";
 import { getInStoreStatus } from "@/lib/qr/hours";
-import { getStoreSettings } from "@/lib/store/server";
 import { SandvicOrder } from "@/components/qr/SandvicOrder";
 import type { QrMenu } from "@/lib/qr/types";
 
@@ -33,8 +32,7 @@ export default async function SandvicPage({
     menu = null;
   }
 
-  const settings = await getStoreSettings();
-  const store = getInStoreStatus(settings);
+  const store = getInStoreStatus();
 
   return (
     <SandvicOrder

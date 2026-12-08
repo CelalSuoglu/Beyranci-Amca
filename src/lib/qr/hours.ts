@@ -1,19 +1,17 @@
-import { getStoreStatus } from "@/lib/store/hours";
-
-type StoreSettingsInput = Parameters<typeof getStoreStatus>[0];
+import type { StoreStatus } from "@/lib/store/hours";
 
 /**
  * Restoran içi (QR) sipariş durumu.
- * Paket siparişten bağımsızdır: paket siparişi "durdur" anahtarı restoran içini kapatmaz,
- * yalnızca restoranın çalışma saatlerine bakılır. Mesajlar restoran içi müşteriye göre yazılır.
+ * Sandviç siparişi her saat açıktır: paket sipariş saatlerine ve
+ * paket siparişi "durdur" anahtarına bağlı değildir.
+ * (İleride restoran içi için ayrı bir aç/kapa anahtarı buraya eklenebilir.)
  */
-export function getInStoreStatus(settings: StoreSettingsInput) {
-  const status = getStoreStatus({ ...settings, orders_enabled: true, last_order_minutes: 0 });
-  if (status.open) return status;
+export function getInStoreStatus(): StoreStatus {
   return {
-    ...status,
-    message: status.nextOpenLabel
-      ? `Şu an kapalıyız. ${status.nextOpenLabel}'da siparişe açılıyoruz.`
-      : "Şu an sipariş alamıyoruz. Lütfen kasaya başvurun.",
+    open: true,
+    reason: null,
+    message: "Siparişler açık",
+    lastOrderAt: null,
+    nextOpenLabel: null,
   };
 }

@@ -4,7 +4,6 @@ import { getQrMenu } from "@/lib/qr/menu";
 import { buildQrOrder, isValidQrKey, qrOrderInputSchema } from "@/lib/qr/order";
 import { formatDailyNumber } from "@/lib/qr/types";
 import { getInStoreStatus } from "@/lib/qr/hours";
-import { getStoreSettings } from "@/lib/store/server";
 import { notifyStaffNewOrder } from "@/lib/push";
 
 export const runtime = "nodejs";
@@ -62,8 +61,7 @@ export async function POST(request: Request) {
   if (same) return ok(same as Row, 200, true);
 
   // Restoran açık mı? (çalışma saatleri + mutfaktaki "siparişleri durdur")
-  const settings = await getStoreSettings();
-  const store = getInStoreStatus(settings);
+  const store = getInStoreStatus();
   if (!store.open) {
     return NextResponse.json({ error: store.message, storeClosed: true }, { status: 409 });
   }
