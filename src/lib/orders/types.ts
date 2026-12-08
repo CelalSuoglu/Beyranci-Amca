@@ -9,7 +9,15 @@ export type OrderItemRecord = {
   lineTotal: number;
   spiceLevel?: SpiceLevel | null;
   garlicLevel?: GarlicLevel | null;
+  /** Restoran içi (QR/kiosk) siparişlerde */
+  kind?: "sandwich" | "drink";
+  ingredients?: string[];
+  includedTea?: number;
+  note?: string | null;
 };
+
+/** Siparişin geldiği kanal: paket servis, masadan QR, ileride kiosk ve kasa */
+export type OrderChannel = "delivery" | "qr" | "kiosk" | "pos";
 
 export type OrderRecord = {
   id: string;
@@ -29,4 +37,6 @@ export type OrderRecord = {
   wants_cutlery: boolean;
   eta_at: string | null;
   cancel_reason: string | null;
+  channel: OrderChannel;
+  daily_number: number | null;
 };

@@ -5,6 +5,7 @@ import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/orders/constant
 import { formatClockTR, formatOrderTime, formatPhoneDisplay, formatTry } from "@/lib/orders/format";
 import type { OrderItemRecord } from "@/lib/orders/types";
 import { site } from "@/lib/site";
+import { formatDailyNumber } from "@/lib/qr/types";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Mutfak fişi", robots: { index: false, follow: false } };
@@ -28,6 +29,45 @@ export default async function FisPage({ params }: { params: Promise<{ id: string
   const items = (o.items ?? []) as OrderItemRecord[];
   const total = Number(o.total);
   const change = o.cash_change_for ? Number(o.cash_change_for) : null;
+
+  // Restoran içi (QR/kiosk) sipariş: büyük numara, isim, malzemeler — adres/telefon/ödeme yok
+  if (o.channel && o.channel !== "delivery") {
+    return (
+      <div className="fixed inset-0 z-50 overflow-auto bg-white text-black print:static print:overflow-visible">
+        <style>{`
+          @page { size: 80mm auto; margin: 3mm; }
+          @media print { body { background: #fff !important; } .no-print { display: none !important; } }
+        `}</style>
+        <div className="no-print flex justify-center gap-3 border-b border-neutral-200 p-3 text-sm">
+          <PrintOnLoad />
+        </div>
+        <main className="mx-auto w-[74mm] py-3 font-mono text-[13px] leading-snug">
+          <p className="text-center text-sm font-bold">{site.name.toLocaleUpperCase("tr-TR")} · RESTORAN İÇİ</p>
+          <p className="mt-1 text-center text-5xl font-black">{formatDailyNumber(o.daily_number)}</p>
+          <p className="text-center text-xl font-bold">{String(o.customer_name).toLocaleUpperCase("tr-TR")}</p>
+          <p className="text-center">{formatOrderTime(o.created_at)}</p>
+          <hr className="my-2 border-dashed border-black" />
+          {items.map((it, i) => (
+            <div key={i} className="mb-2">
+              <p className="text-base font-bold">
+                {it.quantity}× {String(it.name).toLocaleUpperCase("tr-TR")}
+              </p>
+              {it.ingredients?.map((ing) => (
+                <p key={ing} className="pl-2 text-[15px]">• {ing}</p>
+              ))}
+              {it.includedTea ? <p className="pl-2 font-bold">+ {it.includedTea} ÇAY</p> : null}
+              {it.note ? <p className="mt-1 border border-black px-1 font-bold">NOT: {it.note}</p> : null}
+            </div>
+          ))}
+          <hr className="my-2 border-dashed border-black" />
+          <p className="flex justify-between font-bold">
+            <span>TOPLAM (kasada)</span>
+            <span>{formatTry(total)}</span>
+          </p>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 overflow-auto bg-white text-black print:static print:overflow-visible">

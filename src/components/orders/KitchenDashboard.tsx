@@ -23,6 +23,7 @@ import {
   type StoreSettings,
 } from "@/lib/store/hours";
 import type { OrderRecord } from "@/lib/orders/types";
+import { formatDailyNumber } from "@/lib/qr/types";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import {
@@ -55,8 +56,8 @@ function normalizeOrder(row: Record<string, unknown>): OrderRecord {
     id: String(row.id),
     order_number: String(row.order_number),
     customer_name: String(row.customer_name),
-    phone: String(row.phone),
-    address: String(row.address),
+    phone: row.phone == null ? "" : String(row.phone),
+    address: row.address == null ? "" : String(row.address),
     note: (row.note as string | null) ?? null,
     payment_method: row.payment_method as OrderRecord["payment_method"],
     items: Array.isArray(row.items) ? (row.items as OrderRecord["items"]) : [],
@@ -69,7 +70,39 @@ function normalizeOrder(row: Record<string, unknown>): OrderRecord {
     wants_cutlery: row.wants_cutlery === true,
     eta_at: (row.eta_at as string | null) ?? null,
     cancel_reason: (row.cancel_reason as string | null) ?? null,
+    channel: (row.channel as OrderRecord["channel"]) ?? "delivery",
+    daily_number: row.daily_number == null ? null : Number(row.daily_number),
   };
+}
+
+/** Restoran içi (QR, ileride kiosk/kasa) siparişler: ödeme ve teslimat yok, numarayla teslim */
+function isInStore(order: OrderRecord): boolean {
+  return order.channel !== "delivery";
+}
+
+const IN_STORE_TRANSITIONS: Partial<Record<OrderStatus, readonly OrderStatus[]>> = {
+  new: ["preparing", "cancelled"],
+  preparing: ["ready", "cancelled"],
+  ready: ["completed", "cancelled"],
+};
+
+const IN_STORE_LABELS: Partial<Record<OrderStatus, string>> = {
+  preparing: "Hazırlanıyor",
+  ready: "Hazır",
+  completed: "Teslim edildi",
+};
+
+const IN_STORE_CANCEL_REASONS = [
+  "Sahte sipariş",
+  "Malzeme tükendi",
+  "Müşteri vazgeçti",
+  "Yoğunluk nedeniyle hazırlanamıyor",
+] as const;
+
+function orderTitle(order: OrderRecord): string {
+  return isInStore(order)
+    ? `${formatDailyNumber(order.daily_number)} · ${order.customer_name}`
+    : order.order_number;
 }
 
 const ACTIVE_STATUSES: OrderStatus[] = ["new", "accepted", "preparing", "ready", "out_for_delivery"];
@@ -102,12 +135,12 @@ export function KitchenDashboard() {
   const announceNewOrder = useCallback((order: OrderRecord) => {
     if (knownIds.current.has(order.id)) return;
     knownIds.current.add(order.id);
-    setBanner(`Yeni sipariş: ${order.order_number}`);
+    setBanner(`Yeni sipariş: ${orderTitle(order)}`);
     setHighlightIds((h) => new Set(h).add(order.id));
     void playKitchenOrderAlert().then((played) => {
       if (!played) {
         setBanner(
-          `Yeni sipariş: ${order.order_number} — ses kapalı, “Ses test et”e basın`,
+          `Yeni sipariş: ${orderTitle(order)} — ses kapalı, “Ses test et”e basın`,
         );
       }
     });
@@ -609,7 +642,10 @@ export function KitchenDashboard() {
       ) : (
         <ul className="grid gap-4 xl:grid-cols-2">
           {filtered.map((order) => {
-            const transitions = STATUS_TRANSITIONS[order.status] ?? [];
+            const inStore = isInStore(order);
+            const transitions = (inStore ? IN_STORE_TRANSITIONS : STATUS_TRANSITIONS)[order.status] ?? [];
+            const statusLabel = (st: OrderStatus) =>
+              (inStore ? IN_STORE_LABELS[st] : undefined) ?? ORDER_STATUS_LABELS[st];
             const highlighted = highlightIds.has(order.id);
             return (
               <li key={order.id}>
@@ -623,9 +659,21 @@ export function KitchenDashboard() {
                 >
                   <header className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="font-[family-name:var(--font-display)] text-xl font-semibold text-[#e8c76a]">
-                        {order.order_number}
-                      </p>
+                      {inStore ? (
+                        <>
+                          <p className="font-[family-name:var(--font-display)] text-4xl font-bold tabular-nums text-[#e8c76a]">
+                            {formatDailyNumber(order.daily_number)}
+                          </p>
+                          <p className="mt-1 text-xl font-semibold">{order.customer_name}</p>
+                          <p className="mt-2 inline-flex rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-sky-200">
+                            Restoran içi · QR
+                          </p>
+                        </>
+                      ) : (
+                        <p className="font-[family-name:var(--font-display)] text-xl font-semibold text-[#e8c76a]">
+                          {order.order_number}
+                        </p>
+                      )}
                       <p className="mt-1 text-sm text-[var(--foreground-muted)]">
                         {formatOrderTime(order.created_at)}
                         {ACTIVE_STATUSES.includes(order.status) ? (
@@ -660,10 +708,15 @@ export function KitchenDashboard() {
                           "bg-white/10 text-[var(--foreground)]",
                       )}
                     >
-                      {ORDER_STATUS_LABELS[order.status]}
+                      {statusLabel(order.status)}
                     </span>
                   </header>
 
+                  {inStore ? (
+                    order.status === "cancelled" && order.cancel_reason ? (
+                      <p className="mt-4 text-sm text-[#fecaca]">İptal nedeni: {order.cancel_reason}</p>
+                    ) : null
+                  ) : (
                   <dl className="mt-4 space-y-2 text-sm">
                     <div>
                       <dt className="text-[var(--foreground-muted)]">Müşteri</dt>
@@ -721,6 +774,7 @@ export function KitchenDashboard() {
                       </div>
                     ) : null}
                   </dl>
+                  )}
 
                   <div className="mt-4 border-t border-white/[0.06] pt-4">
                     <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#d4af37]/90">
@@ -728,28 +782,40 @@ export function KitchenDashboard() {
                     </h3>
                     <ul className="mt-2 space-y-1.5 text-sm">
                       {order.items.map((item, idx) => (
-                        <li
-                          key={`${order.id}-${idx}`}
-                          className="flex justify-between gap-3"
-                        >
-                          <span>
-                            {item.quantity}× {item.name}
-                          </span>
-                          <span className="tabular-nums text-[#e8c76a]">
-                            {formatTry(item.lineTotal)}
-                          </span>
+                        <li key={`${order.id}-${idx}`}>
+                          <div className="flex justify-between gap-3">
+                            <span className={cn(inStore && "text-base font-semibold")}>
+                              {item.quantity}× {item.name}
+                            </span>
+                            <span className="tabular-nums text-[#e8c76a]">
+                              {formatTry(item.lineTotal)}
+                            </span>
+                          </div>
+                          {item.ingredients?.length ? (
+                            <ul className="mt-1.5 grid gap-1 pl-4 text-base">
+                              {item.ingredients.map((ing) => (
+                                <li key={ing} className="list-disc">{ing}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          {item.includedTea ? (
+                            <p className="mt-1.5 pl-4 font-semibold text-[#fde68a]">+ {item.includedTea} ÇAY (dahil)</p>
+                          ) : null}
+                          {item.note ? (
+                            <p className="mt-1.5 rounded-lg bg-black/25 px-3 py-2 text-base">Not: {item.note}</p>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
                     <p className="mt-3 flex justify-between border-t border-white/[0.06] pt-3 text-base font-semibold">
-                      <span>Toplam</span>
+                      <span>{inStore ? "Toplam (kasada ödenir)" : "Toplam"}</span>
                       <span className="tabular-nums text-[#e8c76a]">
                         {formatTry(order.total)}
                       </span>
                     </p>
                   </div>
 
-                  {order.status === "new" ? (
+                  {order.status === "new" && !inStore ? (
                     <div className="mt-5">
                       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#d4af37]/90">
                         Tahmini teslim süresi
@@ -783,7 +849,7 @@ export function KitchenDashboard() {
                     <div className="mt-5 rounded-xl border border-red-500/30 bg-red-950/30 p-3">
                       <p className="text-sm font-semibold text-[#fecaca]">İptal nedeni (müşteriye gösterilir)</p>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {CANCEL_REASONS.map((r) => (
+                        {(inStore ? IN_STORE_CANCEL_REASONS : CANCEL_REASONS).map((r) => (
                           <button
                             key={r}
                             type="button"
@@ -818,15 +884,15 @@ export function KitchenDashboard() {
                               return;
                             }
                             const etaMinutes =
-                              order.status === "new"
+                              order.status === "new" && !inStore
                                 ? (etaPick[order.id] ?? defaultEta)
                                 : undefined;
                             void updateStatus(order.id, status, etaMinutes ? { etaMinutes } : undefined);
                           }}
                         >
-                          {order.status === "new" && status !== "cancelled"
+                          {order.status === "new" && status !== "cancelled" && !inStore
                             ? `${ORDER_STATUS_LABELS[status]} · ${etaPick[order.id] ?? defaultEta} dk`
-                            : ORDER_STATUS_LABELS[status]}
+                            : statusLabel(status)}
                         </Button>
                       ))}
                     </div>
